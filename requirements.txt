@@ -1,10 +1,10 @@
 # Akashi imports Monomi as a library. Monomi brings its own dependencies
 # (requests, dnspython, ...). Pinned to the release whose contract test
 # (monomi/tests/test_contract.py) locks the scan fields Akashi reads.
-# Must match the pin in pyproject.toml exactly, so the OSLO-33 suite installs one
+# Must match the pin in pyproject.toml exactly, so the Nullx33 suite installs one
 # Monomi (tests/test_pins.py checks it). v1.27.0: exposed_file paths and
 # content.recheck_file, which the exposed-files proof calls.
-monomi @ git+https://github.com/OSLO-33/monomi@v1.34.0
+monomi @ git+https://github.com/Nullx33/monomi@v1.35.0
 tldextract>=5
 # GraphQL reads (v0.13.0): parse a query to prove it holds no mutation
 graphql-core>=3.2,<3.3

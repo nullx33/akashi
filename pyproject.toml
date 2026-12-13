@@ -8,15 +8,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "akashi"
-description = "OSLO-33 / AKASHI - prove MONOMI's leads, give the fix, re-check"
+description = "Nullx33 / AKASHI - prove MONOMI's leads, give the fix, re-check"
 readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
-authors = [{ name = "OSLO-33" }]
+authors = [{ name = "Nullx33" }]
 requires-python = ">=3.14"
 dynamic = ["version"]
 dependencies = [
-    "monomi @ git+https://github.com/OSLO-33/monomi@v1.34.0",
+    "monomi @ git+https://github.com/Nullx33/monomi@v1.35.0",
     # registrable-domain extraction (Public Suffix List) for the registry check;
     # pinned to its bundled snapshot at runtime so it never fetches
     "tldextract>=5",
@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/OSLO-33/akashi"
+Homepage = "https://github.com/Nullx33/akashi"
 
 [project.scripts]
 akashi = "akashi.cli:main"

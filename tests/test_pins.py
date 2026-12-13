@@ -8,7 +8,7 @@ import re
 import tomllib
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PIN = re.compile(r"monomi @ (git\+https://github\.com/OSLO-33/monomi@v\d+\.\d+\.\d+)")
+PIN = re.compile(r"monomi @ (git\+https://github\.com/Nullx33/monomi@v\d+\.\d+\.\d+)")
 
 
 def test_pyproject_and_requirements_pin_the_same_monomi():

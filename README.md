@@ -1,15 +1,15 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OSLO-33/akashi/main/assets/akashi-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OSLO-33/akashi/main/assets/akashi-light.png">
-    <img src="https://raw.githubusercontent.com/OSLO-33/akashi/main/assets/akashi-banner.png" alt="AKASHI by OSLO-33" width="357">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Nullx33/akashi/main/assets/akashi-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Nullx33/akashi/main/assets/akashi-light.png">
+    <img src="https://raw.githubusercontent.com/Nullx33/akashi/main/assets/akashi-banner.png" alt="AKASHI by Nullx33" width="357">
   </picture>
 </p>
 
 **MONOMI finds. AKASHI proves. KAIDOKU explains.**
 
-AKASHI is the third tool in the [OSLO-33](https://0x41.sh) security suite. It takes
-a lead from a [MONOMI](https://github.com/OSLO-33/monomi) scan, confirms or rules
+AKASHI is the third tool in the [Nullx33](https://0x41.sh) security suite. It takes
+a lead from a [MONOMI](https://github.com/Nullx33/monomi) scan, confirms or rules
 it out with evidence, gives the exact fix, and re-checks it after the fix:
 **prove, fix, re-check.**
 
@@ -29,7 +29,7 @@ out not to exist. AKASHI is built the other way around.
   HTTP responses behind it are saved to an append-only history, so anyone can
   check how the call was made.
 - **No AI makes the call.** AKASHI's checks are plain code that give the same
-  answer every run. [KAIDOKU](https://github.com/OSLO-33/kaidoku) can explain a
+  answer every run. [KAIDOKU](https://github.com/Nullx33/kaidoku) can explain a
   verdict in plain English, but it never changes one.
 - **"Unclear" is an honest answer.** When the evidence can't settle it (a
   timeout, a firewall that drops traffic, a stock default page), AKASHI says so
@@ -56,7 +56,7 @@ out not to exist. AKASHI is built the other way around.
 > it keeps only a hash of the response, never the data.
 >
 > Since v0.3.1 the library API covers app checks too (`akashi.api.app_plan()`,
-> `akashi.api.prove_app()`), so [s33k](https://github.com/OSLO-33/s33k) can run one Claude asked for, after a
+> `akashi.api.prove_app()`), so [s33k](https://github.com/Nullx33/s33k) can run one Claude asked for, after a
 > person's typed yes in a terminal.
 >
 > v0.3.2 to v0.3.5 only move AKASHI onto [MONOMI](https://github.com/OSLO-33/monomi) v1.22.0 (new
@@ -89,7 +89,7 @@ out not to exist. AKASHI is built the other way around.
 > `app.example.com` to the scope check while `requests` connected to `evil.test`, so the login,
 > with your test account's password, would have gone there. Every request the app checks send
 > is also checked one last time, right before sending: the host it will really connect to must
-> be the one the URL names, or nothing is sent. AKASHI now pins [MONOMI](https://github.com/OSLO-33/monomi)
+> be the one the URL names, or nothing is sent. AKASHI now pins [MONOMI](https://github.com/Nullx33/monomi)
 > v1.25.0 (whose scope check got the same fix), and `requirements.txt` agrees with
 > `pyproject.toml` again (a test keeps them in step).
 >
@@ -102,13 +102,13 @@ out not to exist. AKASHI is built the other way around.
 > alone, which is the fix); **inconclusive** otherwise: a timeout, a host that refuses every path, a
 > catch-all page, or files past the cap of 5 not asked. The evidence says what a file is, never
 > what it holds. A confirmed secrets file's fix says to change everything in it, not just remove it.
-> AKASHI now pins [MONOMI](https://github.com/OSLO-33/monomi) v1.27.0, and every active log line
+> AKASHI now pins [MONOMI](https://github.com/Nullx33/monomi) v1.27.0, and every active log line
 > names the rule it was for (`exposed_file` or `around_cdn`).
 >
 > v0.6.1 says exactly what a registered vendor domain rules out: a dangling CNAME at an unknown
 > service whose domain is registered is ruled out because it "can't be claimed by registering the
 > domain", no longer "an attacker can't claim it" (a claim inside the vendor's own platform isn't
-> tested). It pins [MONOMI](https://github.com/OSLO-33/monomi) v1.28.0, which stops sending leads for
+> tested). It pins [MONOMI](https://github.com/Nullx33/monomi) v1.28.0, which stops sending leads for
 > names nobody on the internet can create (`*.internal.aws` and other brand or private TLDs) and
 > lists around-the-CDN origins likeliest first, so the five AKASHI tries go to the best candidates.
 > Licensed AGPL-3.0-only from this version on; earlier versions stay MIT.
@@ -120,7 +120,7 @@ out not to exist. AKASHI is built the other way around.
 > target's web servers), and looks up whether their domains are registered. A nameserver on a domain
 > with no registration found is the dangerous case, since whoever registers it answers DNS for the
 > whole zone, and like every "free" answer it's **inconclusive: confirm by hand**, never "go claim
-> it". Pins [MONOMI](https://github.com/OSLO-33/monomi) v1.28.1 (Route 53 delegations graded right).
+> it". Pins [MONOMI](https://github.com/Nullx33/monomi) v1.28.1 (Route 53 delegations graded right).
 > The registry check now tells "no registration found" (HTTP 404) apart from "couldn't check" (a
 > rate limit, an error): only the first can raise the confirm-by-hand alarm, for takeovers too. Each
 > domain is asked once per run, and a rate limit waits once, as the registry asks, before trying again.
@@ -165,6 +165,8 @@ out not to exist. AKASHI is built the other way around.
 > v0.13.2, from the first real GraphQL run (Whatnot, solo): (1) **an empty answer is no answer.** A 200 whose top-level fields are all null with no errors (how many GraphQL APIs answer a stranger) is now its own kind, `empty`: for the no-login and actor tries it counts as a refusal (nothing came back, so nothing leaked: ruled out, or `needs_login` in a solo check), while an empty owner baseline or viewer check still means no baseline or a dead session. (2) **A GET case can be checked with a GraphQL viewer query.** `[graphql.check]` alone, with no query of its own, keeps the resource a plain GET and checks each session by POSTing the viewer query to `login.check`, for hosts whose only session check is GraphQL (Whatnot's `/services/graphql/` 404s a GET). The plan says "POST only for the session check".
 
 > v0.13.3, from the first real two-account run (Intigriti's test environment): **"confirmed" can require proof of ownership.** On a site where most data is shared (every researcher reads every program page), the actor getting the owner's exact answer isn't a bug by itself, and a recording rarely holds a list that proves the sharing. With `owner_tie = true` a read is confirmed only when the owner's own answer names the owner's login or holds one of `owner_marks` (the owner's own ids and names; a plain number only under an owner-like field such as `UserId`). Otherwise it's inconclusive with reason `not_shown_owned`, to check by hand. No extra request is sent. Off by default; Hunter turns it on for every real-target check.
+>
+> v0.14.0: the suite is now Nullx33 (code name 0x33 unchanged). The repo moved to github.com/Nullx33/akashi (old links redirect), the banner reads `by Nullx33`, and it pins MONOMI v1.35.0 (same rename; its key folder is now `~/.config/nullx33/` and its `--ai` settings `NX33_AI_*`). Nothing AKASHI proves, plans or records changes.
 
 > v0.8.0, from the first gym baseline (crAPI and Juice Shop; 2 of 4 known bugs proven, 0 false alarms): three gaps closed in the access check. (1) A login token nested in the answer is read: `token_field = "authentication.token"` (Juice Shop). (2) When the no-login request gets the owner's data, and that answer names the owner's login **email**, it's confirmed as missing authentication (reason `no_login`) instead of "public"; a username never counts, since usernames are often public by design, and a page without the owner's email stays "public". (3) Another account refused with any 4xx but 408/429, with an answer that differs from the owner's and doesn't name the owner, is ruled out with the status named (Juice Shop answers 400). The privileged-function check reads nested tokens too.
 
@@ -200,7 +202,7 @@ Requires Python 3.14+. AKASHI imports MONOMI as a library, pinned to the release
 whose contract test locks the fields AKASHI reads.
 
 ```bash
-git clone https://github.com/OSLO-33/akashi.git
+git clone https://github.com/Nullx33/akashi.git
 cd akashi
 python3 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
@@ -299,10 +301,10 @@ an active proof an agent asked for and a person approved in a terminal
 
 ## Licensing
 
-Copyright (c) 2026 OSLO-33.
+Copyright (c) 2026 Nullx33.
 
 From v0.6.1 on, AKASHI is licensed under the **GNU Affero General Public License v3.0 only** (AGPL-3.0-only); see [LICENSE](LICENSE). Versions before v0.6.1 were released under the MIT License and stay under it.
 
 In short: you can use, study, change and share it. If you share a changed version, or run one as a network service other people use, you must make its source available to them under the same license. This is a summary; the LICENSE text is what counts.
 
-Outside contributions need a contributor license agreement (CLA), so OSLO-33 can keep licensing the project as a whole. Open an issue and ask before sending a pull request.
+Outside contributions need a contributor license agreement (CLA), so Nullx33 can keep licensing the project as a whole. Open an issue and ask before sending a pull request.

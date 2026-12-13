@@ -1,7 +1,7 @@
 # AGENTS.md: how we work on AKASHI
 
 Read this before changing anything. It applies to every AI agent working on
-this repo (Claude, Grok, or anyone else). Roi (øk) owns OSLO-33 and makes the
+this repo (Claude, Grok, or anyone else). Roi (øk) owns Nullx33 and makes the
 final call on every change.
 
 ## What AKASHI is
@@ -98,6 +98,6 @@ Roi is learning as he goes and applies every change himself.
 ## Licensing (from v0.6.1)
 
 - AKASHI is AGPL-3.0-only from v0.6.1 on; earlier versions stay MIT. New files fall under it: add no MIT headers or other license notices.
-- Borrow ideas from other tools (BBOT, ARTEX, ...), never their code: no copying, pasting or translating code from another project, whatever its license, so OSLO-33 keeps full ownership and can sell or relicense later.
+- Borrow ideas from other tools (BBOT, ARTEX, ...), never their code: no copying, pasting or translating code from another project, whatever its license, so Nullx33 keeps full ownership and can sell or relicense later.
 - A new dependency needs its license checked first: MIT, BSD, ISC, Apache-2.0, LGPL, MPL-2.0 and PSF are fine; GPL-2.0-only is not compatible. Name it in the patch description.
 - No outside code contributions without a CLA: ask Roi.
