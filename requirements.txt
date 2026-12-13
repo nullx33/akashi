@@ -4,7 +4,7 @@
 # Must match the pin in pyproject.toml exactly, so the Nullx33 suite installs one
 # Monomi (tests/test_pins.py checks it). v1.27.0: exposed_file paths and
 # content.recheck_file, which the exposed-files proof calls.
-monomi @ git+https://github.com/Nullx33/monomi@v1.35.0
+monomi @ git+https://github.com/Nullx33/monomi@v1.36.2
 tldextract>=5
 # GraphQL reads (v0.13.0): parse a query to prove it holds no mutation
 graphql-core>=3.2,<3.3

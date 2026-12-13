@@ -16,7 +16,7 @@ authors = [{ name = "Nullx33" }]
 requires-python = ">=3.14"
 dynamic = ["version"]
 dependencies = [
-    "monomi @ git+https://github.com/Nullx33/monomi@v1.35.0",
+    "monomi @ git+https://github.com/Nullx33/monomi@v1.36.2",
     # registrable-domain extraction (Public Suffix List) for the registry check;
     # pinned to its bundled snapshot at runtime so it never fetches
     "tldextract>=5",
