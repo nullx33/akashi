@@ -61,6 +61,17 @@ answered 200 there has expired: the check stops as INCONCLUSIVE (reason
 refusing the actor. A recorded case can't find a leaked password (it holds
 none), so that check is skipped.
 
+Whose session is it? (v0.15.0) A recorded session is only as good as its
+label: two recordings of one account, or B's recording saved as A, make
+"B read A's data" mean nothing (a session can always read its own data).
+So the session check's answers are compared, in memory only, right after
+the actor's session check and before the actor's request is sent: when
+one account's answer names the other account's login and not its own, or
+both answers are identical and name the same email, the check stops as
+INCONCLUSIVE with reason "wrong_account": record the sessions again, each
+signed in as its own account. Nothing is concluded from an answer that
+names no login.
+
 GraphQL reads (v0.13.0): when the case holds a [graphql] query, every GET
 of the resource above is instead one POST of that exact query to the
 endpoint (queries only, checked when the case loads), and each answer is
@@ -108,6 +119,8 @@ RATE_LIMITED = "rate_limited"         # reason code: the session check was rate 
 PARTIAL = "partial"                   # reason code: a GraphQL answer with some fields and errors (v0.13.0)
 NEEDS_LOGIN = "needs_login"           # reason code: a solo case's no-login request was refused (v0.13.0)
 NOT_OWNED = "not_shown_owned"         # reason code: nothing in the owner's answer ties it to the owner (v0.13.3)
+WRONG_ACCOUNT = "wrong_account"       # reason code: the recorded sessions aren't the accounts they're labeled (v0.15.0)
+ANY_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 # A field name that points at an account (v0.13.3): a numeric owner mark counts only under one of these.
 OWNER_KEY = re.compile(r"user|owner|author|creator|created_?by|customer|account|member|researcher|profile",
                        re.I)
@@ -315,6 +328,27 @@ def session_gone(case, name: str, status) -> str:
             f"{status}): record a new one; nothing was proven")
 
 
+def wrong_account(owner: str, actor: str, checked: dict) -> str | None:
+    """Why the two recorded sessions can't be the accounts they're labeled
+    (v0.15.0), or None. `checked` holds each account's session check answer.
+    One answer naming the other account's login and not its own, or both
+    answers identical and naming the same email, means one account was
+    recorded twice or the labels are swapped. An answer naming no login
+    proves nothing either way, so it never stops a check."""
+    a, b = checked.get(owner), checked.get(actor)
+    if a is None or b is None:
+        return None
+    for name, body, other in ((actor, b, owner), (owner, a, actor)):
+        if _names(body, other) and not _names(body, name):
+            return (f"the recorded session saved as {name} is {other}'s: its session check answer names "
+                    f"{other}, not {name}. Record {name}'s session again, signed in as {name}; nothing was proven")
+    if a.strip() and a == b and ANY_EMAIL.search(a):
+        return (f"the recorded sessions for {owner} and {actor} answer the session check identically, "
+                "naming the same email: they're one account recorded twice. Record each again, signed in "
+                "as its own account; nothing was proven")
+    return None
+
+
 def session_reason(status) -> str:
     """rate_limited for a busy answer, else session_expired (v0.12.1)."""
     return RATE_LIMITED if status in BUSY_STATUS else SESSION_EXPIRED
@@ -339,6 +373,7 @@ class Session:
         self.case, self.passwords, self.rule = case, passwords, rule
         self.base_headers, self.log, self.send, self.sleep = base_headers, log, send, sleep
         self.sent = 0
+        self.checked = {}     # account -> its session check's answer (v0.15.0), in memory only
 
     def _pace(self):
         if self.sent:
@@ -388,6 +423,7 @@ class Session:
                             self.case.graphql_check.body())
             kind, _ = gql.classify(got.status, got.body)
             if kind == "ok":
+                self.checked[name] = got.body or ""
                 return dict(session), 200
             if kind == "busy":
                 return None, got.status if got.status in BUSY_STATUS else 429
@@ -395,6 +431,7 @@ class Session:
         got = self.send("GET", self.case.login_url, {**self.base_headers, **session}, None)
         if got.status != 200:
             return None, got.status or got.error
+        self.checked[name] = got.body or ""
         return dict(session), 200
 
     def get(self, auth: dict | None, path: str | None = None, listed=None):
@@ -525,6 +562,10 @@ def prove(item: dict, *, scope, research=None, log=None, send=None, sleep=None) 
         return _inconclusive(item, f"could not log in as {case.actor} "
                              f"(status {actor_login_status})",
                              ev + [f"login {case.actor}: {actor_login_status}"], now)
+    problem = wrong_account(case.owner, case.actor, http.checked)
+    if problem:   # v0.15.0: before the actor's request is sent
+        return _inconclusive(item, problem, ev + [f"{case.owner} and {case.actor} {check_m} {case.login.check}: "
+                                                  "answers compared (not kept)"], now, reason=WRONG_ACCOUNT)
     actor_resp = get(actor_auth)
     actor_st = rd.status(actor_resp)
     ev.append(f"actor {case.actor} {m} {rd.what}: {rd.desc(actor_resp)}")
