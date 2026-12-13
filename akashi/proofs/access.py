@@ -26,6 +26,11 @@ Then:
       reached another account's resource.
   actor gets 401 / 403 / 404                        -> RULED_OUT: access control
       is doing its job.
+  actor gets 200 with a JSON answer whose top-level "data" is empty ([],
+      {} or null), while the owner's had data       -> RULED_OUT (v0.15.1,
+      reason "empty"): nothing came back. How a JSON:API list answers a
+      filter for an object the account can't see, the same rule as an
+      empty GraphQL answer (v0.13.2).
   actor gets another 4xx (not 408 / 429), with an answer that differs from
       the owner's and doesn't name the owner        -> RULED_OUT too, the status
       named (v0.8.0: Juice Shop refuses another user's address with 400)
@@ -120,6 +125,7 @@ PARTIAL = "partial"                   # reason code: a GraphQL answer with some 
 NEEDS_LOGIN = "needs_login"           # reason code: a solo case's no-login request was refused (v0.13.0)
 NOT_OWNED = "not_shown_owned"         # reason code: nothing in the owner's answer ties it to the owner (v0.13.3)
 WRONG_ACCOUNT = "wrong_account"       # reason code: the recorded sessions aren't the accounts they're labeled (v0.15.0)
+EMPTY = "empty"                       # reason code: the actor got a 200 with no data at all (v0.15.1)
 ANY_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 # A field name that points at an account (v0.13.3): a numeric owner mark counts only under one of these.
 OWNER_KEY = re.compile(r"user|owner|author|creator|created_?by|customer|account|member|researcher|profile",
@@ -269,6 +275,18 @@ def _password_leak(item, case, who: str, ev, now) -> Verdict:
                         "store passwords only as salted hashes, so no endpoint can ever return one",
                         "treat every password this endpoint served as known: have those accounts change it"],
                    owner="app / backend developer", reason=SECRET_EXPOSED)
+
+
+def _empty_data(body: str) -> bool:
+    """A JSON object whose top-level "data" is there and empty ([], {} or
+    null): an answer with nothing in it (v0.15.1). Anything else, including
+    an answer that isn't JSON or has no "data" key, is not "empty"."""
+    import json
+    try:
+        doc = json.loads(body or "")
+    except ValueError:
+        return False
+    return isinstance(doc, dict) and "data" in doc and doc["data"] in ([], {}, None)
 
 
 def _is_email(login: str) -> bool:
@@ -512,6 +530,9 @@ def prove(item: dict, *, scope, research=None, log=None, send=None, sleep=None) 
         return _inconclusive(item, f"the owner {case.owner} did not get the resource "
                              f"(status {rd.desc(owner_resp)}); "
                              "without a baseline there is nothing to prove", ev, now)
+    if case.graphql is None and _empty_data(owner_resp.body):   # v0.15.1: an empty list is no baseline
+        return _inconclusive(item, f"the owner {case.owner} did not get the resource (a 200 with no data: "
+                             "\"data\" is empty); without a baseline there is nothing to prove", ev, now)
     owner_fp = rd.fp(owner_resp.body)
 
     # 3. Is it simply public? If so, it's not an access-control flaw, unless
@@ -636,6 +657,12 @@ def prove(item: dict, *, scope, research=None, log=None, send=None, sleep=None) 
         return Verdict(item["id"], "access_between_accounts", RULED_OUT,
                        f"{case.actor} is refused {case.resource} (status {actor_resp.status}, an error "
                        "without the owner's data); access control is enforced", ev, now)
+    if (case.graphql is None and actor_resp.status == 200 and _empty_data(actor_resp.body)
+            and not _empty_data(owner_resp.body)):
+        ev.append(f"the actor's answer has no data at all (\"data\" is empty); the owner's had data")
+        return Verdict(item["id"], "access_between_accounts", RULED_OUT,
+                       f"{case.actor} gets an empty answer at {rd.what} (no data), where {case.owner} gets "
+                       "the object: it isn't served to other accounts", ev, now, reason=EMPTY)
     if (actor_st == 200 and rd.object_id() is None
             and rd.fp(actor_resp.body) != owner_fp
             and _names(actor_resp.body, case.actor) and not _names(actor_resp.body, case.owner)):
