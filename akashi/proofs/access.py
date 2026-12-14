@@ -47,6 +47,26 @@ Then:
   no object id in the path, and the actor gets 200 with an answer that names
       the actor and not the owner                   -> RULED_OUT (v0.11.0,
       reason "own_data"): a /me-style endpoint serving each account itself.
+  the request names an object id that the owner's answer holds, and the
+      actor's whole answer (not cut short) holds neither that id nor
+      anything that ties it to the owner           -> RULED_OUT (v0.16.0,
+      reason "not_returned"): the actor got something, but not the owner's
+      object (an app that ignores a filter and lists the actor's own).
+  the owner's answer has nothing in it (every value null or empty, once
+      fields like "success" and "timestamp" are set aside) -> INCONCLUSIVE
+      (v0.16.0, reason "no_baseline"): there's no object to compare against.
+
+Comparing answers (v0.16.0): fields that change on every request
+("timestamp", "request_id" and the like) are left out of the hash, so the
+same record a second later counts as the same. Before, an app stamping
+every answer made identical answers look different, and a check that
+should have been read as "same answer" fell through to "unexpected".
+
+What the verdict shows (v0.16.0): after each answer, an evidence line
+describes it without copying it: status, size (and whether it was cut at
+4 KB), its top-level field names, how many items, whether it holds the
+requested object id, how many of the owner's marks, and whether it names
+the owner or the actor. Names and counts only, never values.
   anything else (a login failed, an unexpected status, the owner baseline
       wasn't 200, the resource was public)          -> INCONCLUSIVE, the safe
       default, with the reason.
@@ -126,6 +146,17 @@ NEEDS_LOGIN = "needs_login"           # reason code: a solo case's no-login requ
 NOT_OWNED = "not_shown_owned"         # reason code: nothing in the owner's answer ties it to the owner (v0.13.3)
 WRONG_ACCOUNT = "wrong_account"       # reason code: the recorded sessions aren't the accounts they're labeled (v0.15.0)
 EMPTY = "empty"                       # reason code: the actor got a 200 with no data at all (v0.15.1)
+NOT_RETURNED = "not_returned"         # reason code: the actor's answer doesn't hold the owner's object (v0.16.0)
+NO_BASELINE = "no_baseline"           # reason code: the owner's answer has nothing in it (v0.16.0)
+# Fields that change on every request (v0.16.0): left out when two answers are compared.
+VOLATILE_KEYS = ("timestamp", "time", "server_time", "servertime", "generated_at", "generatedat",
+                 "request_id", "requestid", "x_request_id", "trace_id", "traceid", "correlation_id",
+                 "correlationid", "nonce", "took", "elapsed", "duration_ms")
+_VOLATILE = re.compile(r'"(?:' + "|".join(VOLATILE_KEYS) + r')"\s*:\s*(?:"[^"]*"|-?\d+(?:\.\d+)?)\s*,?',
+                       re.I)
+# Fields that say how a request went, not what it returned (v0.16.0): set
+# aside, with the volatile ones, when asking whether an answer has anything in it.
+META_KEYS = {"success", "status", "ok", "message", "code"}
 ANY_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 # A field name that points at an account (v0.13.3): a numeric owner mark counts only under one of these.
 OWNER_KEY = re.compile(r"user|owner|author|creator|created_?by|customer|account|member|researcher|profile",
@@ -289,6 +320,85 @@ def _empty_data(body: str) -> bool:
     return isinstance(doc, dict) and "data" in doc and doc["data"] in ([], {}, None)
 
 
+def _hollow(body: str) -> bool:
+    """Does this JSON answer have nothing in it (v0.16.0)? Every value is
+    null, "" or an empty list/object, once how-it-went fields ("success",
+    "status"...) and per-request ones ("timestamp"...) are set aside. A
+    number or true/false is something. Not JSON (or cut short) is never
+    hollow: then it can't be told."""
+    import json
+    try:
+        doc = json.loads(body or "")
+    except ValueError:
+        return False
+    skip = META_KEYS | set(VOLATILE_KEYS)
+    stack = [doc]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, dict):
+            stack.extend(x for k, x in v.items() if str(k).lower() not in skip)
+        elif isinstance(v, list):
+            stack.extend(v)
+        elif v is not None and v != "":
+            return False
+    return True
+
+
+def _items(doc):
+    """How many items an answer lists, when it plainly lists some: a
+    top-level list, or the first list under "data", "result", "results",
+    "items" or "records" (one level down too). None when it can't tell."""
+    if isinstance(doc, list):
+        return len(doc)
+    if not isinstance(doc, dict):
+        return None
+    for key in ("data", "result", "results", "items", "records"):
+        v = doc.get(key)
+        if isinstance(v, list):
+            return len(v)
+        if isinstance(v, dict):
+            n = _items(v)
+            if n is not None:
+                return n
+    return None
+
+
+def summary(body: str, *, oid: str | None, owner: str, actor: str | None, marks: tuple) -> str:
+    """One line that describes an answer without copying it (v0.16.0): size,
+    the top-level field names, how many items, and whether it holds the
+    requested object id, the owner's marks, the owner's or the actor's
+    login. Names and counts only, never a value. Field names come from the
+    target: data, kept short and to plain characters."""
+    import json
+    body = body or ""
+    parts = [f"{len(body)} bytes" + (" (cut at 4 KB, so the rest wasn't read)" if len(body) >= BODY_BYTES else "")]
+    try:
+        doc = json.loads(body)
+    except ValueError:
+        doc = None
+    if isinstance(doc, dict):
+        keys = [re.sub(r"[^\w.-]", "_", str(k))[:30] for k in list(doc)[:8]]
+        parts.append("JSON fields: " + (", ".join(keys) or "none") + (" ..." if len(doc) > 8 else ""))
+    elif isinstance(doc, list):
+        parts.append("a JSON list")
+    elif body.strip():
+        parts.append("not JSON" if len(body) < BODY_BYTES else "JSON or not, can't tell (cut)")
+    n = _items(doc)
+    if n is not None:
+        parts.append(f"{n} item(s)")
+    if doc is not None and _hollow(body):
+        parts.append("nothing in it (all null or empty)")
+    if oid:
+        parts.append(f"holds the object id: {'yes' if oid.lower() in body.lower() else 'no'}")
+    if marks:
+        hit = sum(1 for m in marks if _names(body, m))
+        parts.append(f"owner's marks: {hit} of {len(marks)}")
+    parts.append(f"names the owner: {'yes' if _names(body, owner) else 'no'}")
+    if actor:
+        parts.append(f"names the actor: {'yes' if _names(body, actor) else 'no'}")
+    return "; ".join(parts)
+
+
 def _is_email(login: str) -> bool:
     return re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", login or "") is not None
 
@@ -305,8 +415,11 @@ class Fetched:
 
 def _fingerprint(body: str) -> str:
     """A hash of the body with whitespace runs collapsed: the same record
-    matches, trivial differences don't, and AKASHI keeps no copy of the data."""
-    norm = re.sub(r"\s+", " ", body.strip())[:BODY_BYTES]
+    matches, trivial differences don't, and AKASHI keeps no copy of the data.
+    Fields that change on every request ("timestamp": ..., v0.16.0) are left
+    out first, so the same record a second later still matches. Done on the
+    text, so it works on a body cut at BODY_BYTES too."""
+    norm = re.sub(r"\s+", " ", _VOLATILE.sub("", body.strip()))[:BODY_BYTES]
     return hashlib.sha256(norm.encode("utf-8", "replace")).hexdigest()
 
 
@@ -530,9 +643,17 @@ def prove(item: dict, *, scope, research=None, log=None, send=None, sleep=None) 
         return _inconclusive(item, f"the owner {case.owner} did not get the resource "
                              f"(status {rd.desc(owner_resp)}); "
                              "without a baseline there is nothing to prove", ev, now)
+    oid = rd.object_id()
+    actor_name = None if case.solo else case.actor
+    ev.append("  owner's answer: " + summary(owner_resp.body, oid=oid, owner=case.owner,
+                                             actor=actor_name, marks=case.owner_marks))
     if case.graphql is None and _empty_data(owner_resp.body):   # v0.15.1: an empty list is no baseline
         return _inconclusive(item, f"the owner {case.owner} did not get the resource (a 200 with no data: "
                              "\"data\" is empty); without a baseline there is nothing to prove", ev, now)
+    if case.graphql is None and _hollow(owner_resp.body):       # v0.16.0: nothing in it, so nothing to compare
+        return _inconclusive(item, f"the owner {case.owner}'s own answer at {rd.what} has nothing in it "
+                             "(every value null or empty); without a baseline there is nothing to prove",
+                             ev, now, reason=NO_BASELINE)
     owner_fp = rd.fp(owner_resp.body)
 
     # 3. Is it simply public? If so, it's not an access-control flaw, unless
@@ -590,6 +711,9 @@ def prove(item: dict, *, scope, research=None, log=None, send=None, sleep=None) 
     actor_resp = get(actor_auth)
     actor_st = rd.status(actor_resp)
     ev.append(f"actor {case.actor} {m} {rd.what}: {rd.desc(actor_resp)}")
+    if actor_resp.status:
+        ev.append("  actor's answer: " + summary(actor_resp.body, oid=oid, owner=case.owner,
+                                                 actor=case.actor, marks=case.owner_marks))
     if rd.has_data(actor_resp) and _holds_secret(actor_resp.body, password_of(passwords, case.owner)):
         return _password_leak(item, case, case.actor, ev, now)   # never shared by design
     field = _password_field(actor_resp.body, case.owner) if rd.has_data(actor_resp) else None
@@ -663,6 +787,16 @@ def prove(item: dict, *, scope, research=None, log=None, send=None, sleep=None) 
         return Verdict(item["id"], "access_between_accounts", RULED_OUT,
                        f"{case.actor} gets an empty answer at {rd.what} (no data), where {case.owner} gets "
                        "the object: it isn't served to other accounts", ev, now, reason=EMPTY)
+    if (actor_st == 200 and oid and len(actor_resp.body) < BODY_BYTES
+            and oid.lower() in owner_resp.body.lower()
+            and oid.lower() not in actor_resp.body.lower()
+            and not _tied(actor_resp.body, case.owner, case.owner_marks)):
+        ev.append(f"the owner's answer holds the object id {oid}; the actor's whole answer holds neither "
+                  f"it nor anything tying it to {case.owner}")
+        return Verdict(item["id"], "access_between_accounts", RULED_OUT,
+                       f"{case.actor} gets an answer at {rd.what}, but not {case.owner}'s object: "
+                       f"the id {oid} isn't in it (the app likely ignores it and answers with "
+                       f"{case.actor}'s own data)", ev, now, reason=NOT_RETURNED)
     if (actor_st == 200 and rd.object_id() is None
             and rd.fp(actor_resp.body) != owner_fp
             and _names(actor_resp.body, case.actor) and not _names(actor_resp.body, case.owner)):
